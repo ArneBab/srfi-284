@@ -130,11 +130,16 @@
                ;; get and check the result
                (ret-proc inner ret-values)))))))
 
+;; fake procedures to get good return type display
+(define (return-single) #f)
+(define (return-proc) #f)
+(define (return-multiple) #f)
+
 (define-syntax define-typed/base
   (syntax-rules ()
     ((_ #f ;; no name
         (args ...) (types ...)
-        #f ret-proc ret-values
+        #f ret-proc ret-kind ret-values
         def lamb check ;; define or define*, ...
         body ...)
      (begin
@@ -146,7 +151,7 @@
                body ...))
              (properties-helper (lamb (args ...) body ...))
              (type-properties-helper (lambda ()
-                                       #((return-types-display ret-values)
+                                       #((return-types-display (ret-kind ret-values))
                                          (argument-types-display types ...)
                                          (rest-types-display rest?))
                                        #f)))
@@ -156,7 +161,7 @@
          proc)))
     ((_ #f ;; no name
         (args ... . rest) (types ...)
-        rest? ret-proc ret-values
+        rest? ret-proc ret-kind ret-values
         def lamb check ;; define or define*, ...
         body ...)
      (begin
@@ -168,7 +173,7 @@
                body ...))
              (properties-helper (lamb (args ...) body ...))
              (type-properties-helper (lambda ()
-                                       #((return-types-display ret-values)
+                                       #((return-types-display (ret-kind ret-values))
                                          (argument-types-display types ...)
                                          (rest-types-display rest?))
                                        #f)))
@@ -178,7 +183,7 @@
          proc)))
     ((_ procname ;; with name
         (args ...) (types ...) ;; no rest argument
-        #f ret-proc ret-values
+        #f ret-proc ret-kind ret-values
         def lamb check ;; define or define*, ...
         body ...)
      (begin
@@ -190,7 +195,7 @@
              body ...))
        (let ((properties-helper (lamb (args ...) body ...))
              (type-properties-helper (lambda ()
-                                       #((return-types-display ret-values)
+                                       #((return-types-display (ret-kind ret-values))
                                          (argument-types-display types ...)
                                          (rest-types-display rest?))
                                        #f)))
@@ -199,7 +204,7 @@
                           ret-values #f (list types ...)))))
     ((_ procname ;; with name
         (args ... . rest) (types ...) ;; with rest argument
-        rest? ret-proc ret-values
+        rest? ret-proc ret-kind ret-values
         def lamb check ;; define or define*, ...
         body ...)
      (begin
@@ -211,7 +216,7 @@
              body ...))
        (let ((properties-helper (lamb (args ... . rest) body ...))
              (type-properties-helper (lambda ()
-                                       #((return-types-display ret-values)
+                                       #((return-types-display (ret-kind ret-values))
                                          (argument-types-display types ...)
                                          (rest-types-display rest?))
                                        #f)))
@@ -224,21 +229,21 @@
   (syntax-rules ()
     ((_ procname
         (args ...) (types ...)
-        #f ret-proc ret-values
+        #f ret-proc ret-kind ret-values
         body ...)
      (define-typed/base procname
        (args ...) (types ...)
-       #f ret-proc ret-values
+       #f ret-proc ret-kind ret-values
        define lambda check-types ;; without keywords
        body ...))
     ;; with rest arguments
     ((_ procname
         (args ... . rest) (types ...)
-        rest? ret-proc ret-values
+        rest? ret-proc ret-kind ret-values
         body ...)
      (define-typed/base procname
        (args ... . rest) (types ...)
-       rest? ret-proc ret-values
+       rest? ret-proc ret-kind ret-values
        define lambda check-types ;; without keywords
        body ...))))
 
@@ -252,6 +257,7 @@
      (helper procname (a ...) (t ...)
              #f
              call-and-check-return-type
+             return-single
              ret?
              body ...))
     ;; transfer one argument and type each from reversed to copied; if
@@ -360,6 +366,7 @@
        (types ...)
        (each-element rest?)
        call-and-check-return-type
+       return-single
        #f
        body ...))
     ;; check all rest arguments with the rest?
@@ -371,6 +378,7 @@
        (types ...)
        rest?
        call-and-check-return-type
+       return-single
        #f
        body ...))
     ;; check rest arguments with circular rest?
@@ -382,6 +390,7 @@
        (types ...)
        (circular-rest (list rest1? rest2? rest*? ...))
        call-and-check-return-type
+       return-single
        #f
        body ...))
     ;; each rest argument with single return value
@@ -393,6 +402,7 @@
        (types ...)
        (each-element rest?)
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; alternate single return value syntax with -> ret and check rest arguments with one proc
@@ -404,6 +414,7 @@
        (types ...)
        rest?
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; alternate single return value syntax with -> ret and check rest arguments with circular rest?
@@ -415,6 +426,7 @@
        (types ...)
        (circular-rest (list rest1? rest2? rest*? ...))
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; alternate single return value syntax with -> ret and check rest arguments with circular rest?
@@ -426,6 +438,7 @@
        (types ...)
        (circular-rest (list rest1? rest2? rest*? ...))
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; single checker: check all returned values via procedure
@@ -436,6 +449,7 @@
        (types ...)
        #f
        call-and-check-return-type/proc
+       return-proc
        ret?
        body ...))
     ;; with rest arguments – using the original form with (-> ret?) at the end
@@ -446,6 +460,7 @@
        (types ...)
        (each-element rest?)
        call-and-check-return-type/proc
+       return-proc
        ret?
        body ...))
     ((_ (procname args ... . rest)
@@ -455,6 +470,7 @@
        (types ...)
        rest?
        call-and-check-return-type/proc
+       return-proc
        ret?
        body ...))
     ((_ (procname args ... . rest)
@@ -464,6 +480,7 @@
        (types ...)
        (circular-rest (list rest1? rest2? rest*? ...))
        call-and-check-return-type/proc
+       return-proc
        ret?
        body ...))
     ;; single return value syntax with -> ret
@@ -474,6 +491,7 @@
        (types ...)
        #f ;; no rest arguments
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; single -> checker: check all returned values via procedure
@@ -492,6 +510,7 @@
        (types ...)
        #f
        call-and-check-return-type/multiple
+       return-multiple
        (list ret1? ret2? ret*? ...) ;; return-checkers
        body ...))
     ;; alternate single return value syntax with rest argument and -> ret
@@ -502,6 +521,7 @@
        (types ...)
        #f ;; no rest argument check
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; two or more return checkers: one per value (fixed number of
@@ -513,6 +533,7 @@
        (types ...)
        #f ;; TODO three more blocks for rest? support
        call-and-check-return-type/multiple
+       return-multiple
        (list ret1? ret2? ret*? ...) ;; return-checkers
        body ...))
     ;; with rest arguments – using the original form with (-> (list ret1? ret2? ret*? ...) ...) at the end
@@ -523,6 +544,7 @@
        (types ...)
        (each-element rest?)
        call-and-check-return-type/multiple
+       return-multiple
        (list ret1? ret2? ret*? ...)
        body ...))
     ((_ (procname args ... . rest)
@@ -532,6 +554,7 @@
        (types ...)
        rest?
        call-and-check-return-type/multiple
+       return-multiple
        (list ret1? ret2? ret*? ...)
        body ...))
     ((_ (procname args ... . rest)
@@ -541,6 +564,7 @@
        (types ...)
        (circular-rest (list rest1? rest2? rest*? ...))
        call-and-check-return-type/multiple
+       return-multiple
        (list ret1? ret2? ret*? ...)
        body ...))    ;; single return checker: only check one value, further values are
     ;; TODO
@@ -551,6 +575,7 @@
        (types ...)
        #f ;; no rest argument check
        call-and-check-return-type/proc
+       return-proc
        ret?
        body ...))
     ;; TODO
@@ -561,6 +586,7 @@
        (types ...)
        #f ;; no rest argument check
        call-and-check-return-type/multiple
+       return-multiple
        (list ret1? ret2? ret*? ...) ;; return-checkers
        body ...))
     ;; empty define typed (only procname)
@@ -570,6 +596,7 @@
        ()
        #f ;; no rest argument check
        call-and-check-return-type
+       return-single
        #f
        body ...))
     ((_ (procname . rest) ()
@@ -578,6 +605,7 @@
        ()
        #f ;; no rest argument check
        call-and-check-return-type
+       return-single
        #f
        body ...))
     ;; discarded except if ret? is #f: then do not check, keep all
@@ -595,6 +623,7 @@
        (types ...)
        #f ;; no rest argument check
        call-and-check-return-type
+       return-single
        #f
        body ...))
     ))
@@ -634,11 +663,11 @@
 ;; helper with keyword support
 (define-syntax-rule (define-typed*/helper procname
                       (args ...) (types ...)
-                      rest? ret-proc ret-values
+                      rest? ret-proc ret-kind ret-values
                       body ...)
   (define-typed/base procname
     (args ...) (types ...)
-    rest? ret-proc ret-values
+    rest? ret-proc ret-kind ret-values
     define* lambda* check-types* ;; with keywords
     body ...))
 
@@ -666,6 +695,7 @@
      (define-typed*/helper procname (args ...) (types ...)
        #f
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; single checker: check all returned values via procedure
@@ -675,6 +705,7 @@
      (define-typed*/helper procname (args ...) (types ...)
        #f
        call-and-check-return-type/proc
+       return-proc
        ret?
        body ...))
     ;; two or more return checkers: one per value (fixed number of
@@ -686,6 +717,7 @@
        (types ...)
        #f
        call-and-check-return-type/multiple
+       return-multiple
        (list ret1? ret2* ret*? ...) ;; return-checkers
        body ...))
     ;; single return checker: only check one value, further values are
