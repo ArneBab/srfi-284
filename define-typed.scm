@@ -542,6 +542,43 @@
        call-and-check-return-type/multiple
        (list ret1? ret2? ret*? ...)
        body ...))    ;; single return checker: only check one value, further values are
+    ;; TODO
+    ((_ (procname args ... . rest)
+        (types ... (-> ret?))
+        body ...)
+     (define-typed/helper procname (args ... . rest)
+       (types ...)
+       #f ;; no rest argument check
+       call-and-check-return-type/proc
+       ret?
+       body ...))
+    ;; TODO
+    ((_ (procname args ... . rest)
+        (types ... (-> ret1? ret2? ret*? ...))
+        body ...)
+     (define-typed/helper procname (args ... . rest)
+       (types ...)
+       #f ;; no rest argument check
+       call-and-check-return-type/multiple
+       (list ret1? ret2? ret*? ...) ;; return-checkers
+       body ...))
+    ;; empty define typed (only procname)
+    ((_ (procname) ()
+        body ...)
+     (define-typed/helper procname ()
+       ()
+       #f ;; no rest argument check
+       call-and-check-return-type
+       #f
+       body ...))
+    ((_ (procname . rest) ()
+        body ...)
+     (define-typed/helper procname (. rest)
+       ()
+       #f ;; no rest argument check
+       call-and-check-return-type
+       #f
+       body ...))
     ;; discarded except if ret? is #f: then do not check, keep all
     ;; values
     ;; Compat for return type delimited by ->: if there is one arg
@@ -550,6 +587,14 @@
         body ...)
      (define-typed/compat define-typed/helper (procname args ...)
        (ret? types ...)
+       body ...))
+    ((_ (procname args ... . rest) (types ...)
+        body ...)
+     (define-typed/helper procname (args ... . rest)
+       (types ...)
+       #f ;; no rest argument check
+       call-and-check-return-type
+       #f
        body ...))
     ))
     ;; TODO add blocks for rest support without ret? Do not support
