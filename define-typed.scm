@@ -35,6 +35,7 @@
              res check-values))
     ;; return the result
     (apply values res)))
+
 (define-syntax-rule
   (call-and-check-return-type/multiple proc return-checkers)
   ;; get the result
