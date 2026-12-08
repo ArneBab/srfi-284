@@ -485,10 +485,13 @@
     ;; two or more return checkers: one per value (fixed number of
     ;; return values!)
     ((_ (procname args ...)
-        (types ... (-> ret1? ret2* ret*? ...))
+        (types ... (-> ret1? ret2? ret*? ...))
         body ...)
-     (define-typed (procname args ...)
-       ((-> ret1? ret2* ret*? ...) types ...)
+     (define-typed/helper procname (args ...)
+       (types ...)
+       #f
+       call-and-check-return-type/multiple
+       (list ret1? ret2? ret*? ...) ;; return-checkers
        body ...))
     ;; alternate single return value syntax with rest argument and -> ret
     ((_ (procname args ... . rest)
