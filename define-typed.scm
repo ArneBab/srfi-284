@@ -320,17 +320,17 @@
        (ret? copied-> reversed-> ())
         body ...))))
 
-(define-syntax-rule (each-rest predicate)
-  (let ((each-rest (lambda (args)
                      #((display predicate)) ;; gives a readable representation, cannot use name because that has more automation
+(define-syntax-rule (each-element predicate)
+  (let ((each-element (lambda (args)
                       (let loop ((args args))
                         (cond ((null? args) #t)
                               ((predicate (car args))
                                (loop (cdr args)))
                               (else #f))))))
-    (set-procedure-property! each-rest 'kind 'each-rest)
-    (set-procedure-property! each-rest 'value predicate)
-    each-rest))
+    (set-procedure-property! each-element 'kind 'each-element)
+    (set-procedure-property! each-element 'value predicate)
+    each-element))
 
 (define-syntax-rule (circular-rest predicates)
   (let ((circular-rest  (lambda (args)
@@ -357,7 +357,7 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       (each-rest rest?)
+       (each-element rest?)
        call-and-check-return-type
        #f
        body ...))
@@ -390,7 +390,7 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       (each-rest rest?)
+       (each-element rest?)
        call-and-check-return-type
        ret?
        body ...))
@@ -443,7 +443,7 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       (each-rest rest?)
+       (each-element rest?)
        call-and-check-return-type/proc
        ret?
        body ...))
@@ -520,7 +520,7 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       (each-rest rest?)
+       (each-element rest?)
        call-and-check-return-type/multiple
        (list ret1? ret2? ret*? ...)
        body ...))
