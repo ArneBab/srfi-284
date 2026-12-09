@@ -339,6 +339,14 @@
     (set-procedure-property! each-element 'value predicate)
     each-element))
 
+(define-syntax-rule (apply-rest predicate)
+  (let ((apply-rest (lambda (args)
+                     #((display (apply predicate))) ;; gives a readable representation, cannot use name because that has more automation
+                      (predicate args))))
+    (set-procedure-property! apply-rest 'kind 'apply-rest)
+    (set-procedure-property! apply-rest 'value predicate)
+    apply-rest))
+
 (define-syntax-rule (circular-rest predicates)
   (let ((circular-rest  (lambda (args)
                           #((display (circular predicates))) ;; gives a readable representation, cannot use name because that has more automation
@@ -376,7 +384,7 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       rest?
+       (apply-rest rest?)
        call-and-check-return-type
        return-single
        #f
@@ -412,7 +420,7 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       rest?
+       (apply-rest rest?)
        call-and-check-return-type
        return-single
        ret?
@@ -468,7 +476,7 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       rest?
+       (apply-rest rest?)
        call-and-check-return-type/proc
        return-proc
        ret?
@@ -552,7 +560,7 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       rest?
+       (apply-rest rest?)
        call-and-check-return-type/multiple
        return-multiple
        (list ret1? ret2? ret*? ...)
