@@ -739,3 +739,46 @@
 
 (define-syntax-rule (lambda-typed* (args ...) body ...)
   (define-typed* (#f args ...) body ...))
+
+;; SRFI 283 compatibility
+
+;; shortcoming: cannot represent a procedure to check all return values together (for procedures that can return one or multiple values, which is permitted in some implementations).
+;; TODO give feedback: returns should be #f or check (applied to all) or (check ...) (applied to each)
+;; assumption: the rest check is called with all rest values as list: (rest-check rest)
+(define (procedure-checks-of proc)
+  (define ret (procedure-property proc 'return-types))
+  (define args (procedure-property proc 'argument-types))
+  (define rest (procedure-property proc 'rest-types))
+  ;; add displayed types
+  (define ret-sexp (procedure-property proc 'return-types-display))
+  (define args-sexp (procedure-property proc 'argument-types-display))
+  (define rest-sexp (procedure-property proc 'rest-types-display))
+  (define (predicate->check pred)
+    (let ((check (λ(x)
+                   (unless (pred x)
+                     ;; TODO add more information
+                     (error "Type check ~a failed" pred)))))
+      (cond
+       ((procedure-property pred 'display)
+        => (λ (display)
+             (set-procedure-property! check 'name display)))
+       ((procedure-name pred)
+        => (λ (name)
+             (set-procedure-property! check 'name name))))
+      check))
+  (list
+   (cond
+    ((and (not rest) (null? args))
+     #f)
+    ((not rest)
+      (map predicate->check args))
+    ((null? args) (predicate->check rest))
+    (else
+     (quasiquote (,@(map predicate->check args) . ,(predicate->check rest)))))
+   (cond ((equal? (car ret-sexp) 'return-multiple)
+          (map predicate->check ret))
+         ((equal? (car ret-sexp) 'return-single)
+          (if ret (list (predicate->check ret)) ret))
+         ((equal? (car ret-sexp) 'return-proc)
+          #f)
+         (else #f))))
