@@ -329,7 +329,7 @@
 
 (define-syntax-rule (each-element predicate)
   (let ((each-element (lambda (args)
-                     #((display (each predicate))) ;; gives a readable representation, cannot use name because that has more automation
+                     #((display . (each predicate))) ;; gives a readable representation, cannot use name because that has more automation
                       (let loop ((args args))
                         (cond ((null? args) #t)
                               ((predicate (car args))
@@ -341,7 +341,7 @@
 
 (define-syntax-rule (apply-rest predicate)
   (let ((apply-rest (lambda (args)
-                     #((display (apply predicate))) ;; gives a readable representation, cannot use name because that has more automation
+                     #((display . (apply predicate))) ;; gives a readable representation, cannot use name because that has more automation
                       (predicate args))))
     (set-procedure-property! apply-rest 'kind 'apply-rest)
     (set-procedure-property! apply-rest 'value predicate)
@@ -349,7 +349,7 @@
 
 (define-syntax-rule (circular-rest predicates)
   (let ((circular-rest  (lambda (args)
-                          #((display (circular predicates))) ;; gives a readable representation, cannot use name because that has more automation
+                          #((display . (circular predicates))) ;; gives a readable representation, cannot use name because that has more automation
                           (let loop ((preds predicates) (args args))
                             (cond ((null? args) #t)
                                   ((null? preds) (loop predicates args)) ;; circular
@@ -742,9 +742,6 @@
 
 ;; SRFI 283 compatibility
 
-;; shortcoming: cannot represent a procedure to check all return values together (for procedures that can return one or multiple values, which is permitted in some implementations).
-;; TODO give feedback: returns should be #f or check (applied to all) or (check ...) (applied to each)
-;; assumption: the rest check is called with all rest values as list: (rest-check rest)
 (define (procedure-checks-of proc)
   (define ret (procedure-property proc 'return-types))
   (define args (procedure-property proc 'argument-types))
@@ -753,7 +750,7 @@
   (define ret-sexp (procedure-property proc 'return-types-display))
   (define args-sexp (procedure-property proc 'argument-types-display))
   (define rest-sexp (procedure-property proc 'rest-types-display))
-  (define (predicate->check pred)
+  (define (predicate->check pred . sexp)
     (let ((check (λ(x)
                    (unless (pred x)
                      ;; TODO add more information
@@ -765,20 +762,25 @@
        ((procedure-name pred)
         => (λ (name)
              (set-procedure-property! check 'name name))))
+      (set-procedure-property! check 'sexp
+                               (if (pair? sexp)
+                                   (car sexp)
+                                   (procedure-property check 'name)))
       check))
   (list
    (cond
     ((and (not rest) (null? args))
      #f)
     ((not rest)
-      (map predicate->check args))
-    ((null? args) (predicate->check rest))
+      (map predicate->check args args-sexp))
+    ((null? args) (predicate->check rest rest-sexp))
     (else
-     (quasiquote (,@(map predicate->check args) . ,(predicate->check rest)))))
+     (quasiquote (,@(map predicate->check args args-sexp) . ,(predicate->check rest rest-sexp)))))
    (cond ((equal? (car ret-sexp) 'return-multiple)
           (map predicate->check ret))
          ((equal? (car ret-sexp) 'return-single)
           (if ret (list (predicate->check ret)) ret))
          ((equal? (car ret-sexp) 'return-proc)
-          #f)
+          (predicate->check ret))
          (else #f))))
+
