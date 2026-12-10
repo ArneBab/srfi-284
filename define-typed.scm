@@ -5,6 +5,7 @@
 (define-module (define-typed)
   #:export (define-typed lambda-typed define-typed* lambda-typed*)
   #:use-module (srfi srfi-11)
+  #:use-module (srfi srfi-9)
   #:re-export (let-values))
 
 ;; common procedures
@@ -784,3 +785,31 @@
           (predicate->check ret))
          (else #f))))
 
+(define-record-type <type>
+  (make-type check sexp)
+  type?
+  (check type->check)
+  (sexp type->sexp))
+
+
+(define (procedure-types-of proc)
+  (let* ((checks (procedure-checks-of proc))
+         (args (car checks))
+         (rets (car (cdr checks))))
+    (list
+     (let loop ((args args) (types '()))
+       (cond
+        ((null? args) (reverse types))
+        ((pair? args)
+         (loop (cdr args)
+               (cons (make-type
+                      (car args)
+                      (procedure-property (car args) 'sexp))
+                     types)))
+        (else ;; rest
+         (append (reverse types)
+                 (make-type
+                  args
+                  (procedure-property args 'sexp))))))
+     (map (λ (ret) (make-type ret (procedure-property ret 'sexp)))
+          rets))))
