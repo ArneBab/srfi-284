@@ -151,9 +151,9 @@
                body ...))
              (properties-helper (lamb (args ...) body ...))
              (type-properties-helper (lambda ()
-                                       #((return-types-display (ret-kind ret-values))
+                                       #((return-types-display . (ret-kind ret-values))
                                          (argument-types-display types ...)
-                                         (rest-types-display rest?))
+                                         (rest-types-display . rest?))
                                        #f)))
          ;; add properties to the defined procedure
          (add-properties! proc #f properties-helper type-properties-helper
@@ -173,9 +173,9 @@
                body ...))
              (properties-helper (lamb (args ...) body ...))
              (type-properties-helper (lambda ()
-                                       #((return-types-display (ret-kind ret-values))
+                                       #((return-types-display . (ret-kind ret-values))
                                          (argument-types-display types ...)
-                                         (rest-types-display rest?))
+                                         (rest-types-display . rest?))
                                        #f)))
          ;; add properties to the defined procedure
          (add-properties! proc #f properties-helper type-properties-helper
@@ -195,9 +195,9 @@
              body ...))
        (let ((properties-helper (lamb (args ...) body ...))
              (type-properties-helper (lambda ()
-                                       #((return-types-display (ret-kind ret-values))
+                                       #((return-types-display . (ret-kind ret-values))
                                          (argument-types-display types ...)
-                                         (rest-types-display rest?))
+                                         (rest-types-display . rest?))
                                        #f)))
          ;; add properties to the defined procedure
          (add-properties! procname (and procname 'procname) properties-helper type-properties-helper
@@ -216,9 +216,9 @@
              body ...))
        (let ((properties-helper (lamb (args ... . rest) body ...))
              (type-properties-helper (lambda ()
-                                       #((return-types-display (ret-kind ret-values))
+                                       #((return-types-display . (ret-kind ret-values))
                                          (argument-types-display types ...)
-                                         (rest-types-display rest?))
+                                         (rest-types-display . rest?))
                                        #f)))
          ;; add properties to the defined procedure
          (add-properties! procname (and procname 'procname) properties-helper type-properties-helper
