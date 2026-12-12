@@ -5,6 +5,7 @@
 (define-module (define-typed)
   #:export (define-typed lambda-typed define-typed* lambda-typed*)
   #:use-module (srfi srfi-11)
+  #:use-module (srfi srfi-9)
   #:re-export (let-values))
 
 ;; common procedures
@@ -35,6 +36,7 @@
              res check-values))
     ;; return the result
     (apply values res)))
+
 (define-syntax-rule
   (call-and-check-return-type/multiple proc return-checkers)
   ;; get the result
@@ -129,11 +131,16 @@
                ;; get and check the result
                (ret-proc inner ret-values)))))))
 
+;; fake procedures to get good return type display
+(define (return-single) #f)
+(define (return-proc) #f)
+(define (return-multiple) #f)
+
 (define-syntax define-typed/base
   (syntax-rules ()
     ((_ #f ;; no name
         (args ...) (types ...)
-        #f ret-proc ret-values
+        #f ret-proc ret-kind ret-values
         def lamb check ;; define or define*, ...
         body ...)
      (begin
@@ -145,9 +152,9 @@
                body ...))
              (properties-helper (lamb (args ...) body ...))
              (type-properties-helper (lambda ()
-                                       #((return-types-display ret-values)
+                                       #((return-types-display . (ret-kind ret-values))
                                          (argument-types-display types ...)
-                                         (rest-types-display rest?))
+                                         (rest-types-display . rest?))
                                        #f)))
          ;; add properties to the defined procedure
          (add-properties! proc #f properties-helper type-properties-helper
@@ -155,7 +162,7 @@
          proc)))
     ((_ #f ;; no name
         (args ... . rest) (types ...)
-        rest? ret-proc ret-values
+        rest? ret-proc ret-kind ret-values
         def lamb check ;; define or define*, ...
         body ...)
      (begin
@@ -167,9 +174,9 @@
                body ...))
              (properties-helper (lamb (args ...) body ...))
              (type-properties-helper (lambda ()
-                                       #((return-types-display ret-values)
+                                       #((return-types-display . (ret-kind ret-values))
                                          (argument-types-display types ...)
-                                         (rest-types-display rest?))
+                                         (rest-types-display . rest?))
                                        #f)))
          ;; add properties to the defined procedure
          (add-properties! proc #f properties-helper type-properties-helper
@@ -177,7 +184,7 @@
          proc)))
     ((_ procname ;; with name
         (args ...) (types ...) ;; no rest argument
-        #f ret-proc ret-values
+        #f ret-proc ret-kind ret-values
         def lamb check ;; define or define*, ...
         body ...)
      (begin
@@ -189,16 +196,16 @@
              body ...))
        (let ((properties-helper (lamb (args ...) body ...))
              (type-properties-helper (lambda ()
-                                       #((return-types-display ret-values)
+                                       #((return-types-display . (ret-kind ret-values))
                                          (argument-types-display types ...)
-                                         (rest-types-display rest?))
+                                         (rest-types-display . rest?))
                                        #f)))
          ;; add properties to the defined procedure
          (add-properties! procname (and procname 'procname) properties-helper type-properties-helper
                           ret-values #f (list types ...)))))
     ((_ procname ;; with name
         (args ... . rest) (types ...) ;; with rest argument
-        rest? ret-proc ret-values
+        rest? ret-proc ret-kind ret-values
         def lamb check ;; define or define*, ...
         body ...)
      (begin
@@ -210,9 +217,9 @@
              body ...))
        (let ((properties-helper (lamb (args ... . rest) body ...))
              (type-properties-helper (lambda ()
-                                       #((return-types-display ret-values)
+                                       #((return-types-display . (ret-kind ret-values))
                                          (argument-types-display types ...)
-                                         (rest-types-display rest?))
+                                         (rest-types-display . rest?))
                                        #f)))
          ;; add properties to the defined procedure
          (add-properties! procname (and procname 'procname) properties-helper type-properties-helper
@@ -223,21 +230,21 @@
   (syntax-rules ()
     ((_ procname
         (args ...) (types ...)
-        #f ret-proc ret-values
+        #f ret-proc ret-kind ret-values
         body ...)
      (define-typed/base procname
        (args ...) (types ...)
-       #f ret-proc ret-values
+       #f ret-proc ret-kind ret-values
        define lambda check-types ;; without keywords
        body ...))
     ;; with rest arguments
     ((_ procname
         (args ... . rest) (types ...)
-        rest? ret-proc ret-values
+        rest? ret-proc ret-kind ret-values
         body ...)
      (define-typed/base procname
        (args ... . rest) (types ...)
-       rest? ret-proc ret-values
+       rest? ret-proc ret-kind ret-values
        define lambda check-types ;; without keywords
        body ...))))
 
@@ -251,6 +258,7 @@
      (helper procname (a ...) (t ...)
              #f
              call-and-check-return-type
+             return-single
              ret?
              body ...))
     ;; transfer one argument and type each from reversed to copied; if
@@ -320,21 +328,29 @@
        (ret? copied-> reversed-> ())
         body ...))))
 
-(define-syntax-rule (each-rest predicate)
-  (let ((each-rest (lambda (args)
-                     #((display predicate)) ;; gives a readable representation, cannot use name because that has more automation
+(define-syntax-rule (each-element predicate)
+  (let ((each-element (lambda (args)
+                     #((display . (each predicate))) ;; gives a readable representation, cannot use name because that has more automation
                       (let loop ((args args))
                         (cond ((null? args) #t)
                               ((predicate (car args))
                                (loop (cdr args)))
                               (else #f))))))
-    (set-procedure-property! each-rest 'kind 'each-rest)
-    (set-procedure-property! each-rest 'value predicate)
-    each-rest))
+    (set-procedure-property! each-element 'kind 'each-element)
+    (set-procedure-property! each-element 'value predicate)
+    each-element))
+
+(define-syntax-rule (apply-rest predicate)
+  (let ((apply-rest (lambda (args)
+                     #((display . (apply predicate))) ;; gives a readable representation, cannot use name because that has more automation
+                      (predicate args))))
+    (set-procedure-property! apply-rest 'kind 'apply-rest)
+    (set-procedure-property! apply-rest 'value predicate)
+    apply-rest))
 
 (define-syntax-rule (circular-rest predicates)
   (let ((circular-rest  (lambda (args)
-                          #((display predicates)) ;; gives a readable representation, cannot use name because that has more automation
+                          #((display . (circular predicates))) ;; gives a readable representation, cannot use name because that has more automation
                           (let loop ((preds predicates) (args args))
                             (cond ((null? args) #t)
                                   ((null? preds) (loop predicates args)) ;; circular
@@ -357,8 +373,9 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       (each-rest rest?)
+       (each-element rest?)
        call-and-check-return-type
+       return-single
        #f
        body ...))
     ;; check all rest arguments with the rest?
@@ -368,8 +385,9 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       rest?
+       (apply-rest rest?)
        call-and-check-return-type
+       return-single
        #f
        body ...))
     ;; check rest arguments with circular rest?
@@ -381,6 +399,7 @@
        (types ...)
        (circular-rest (list rest1? rest2? rest*? ...))
        call-and-check-return-type
+       return-single
        #f
        body ...))
     ;; each rest argument with single return value
@@ -390,8 +409,9 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       (each-rest rest?)
+       (each-element rest?)
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; alternate single return value syntax with -> ret and check rest arguments with one proc
@@ -401,8 +421,9 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       rest?
+       (apply-rest rest?)
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; alternate single return value syntax with -> ret and check rest arguments with circular rest?
@@ -414,6 +435,7 @@
        (types ...)
        (circular-rest (list rest1? rest2? rest*? ...))
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; alternate single return value syntax with -> ret and check rest arguments with circular rest?
@@ -425,6 +447,7 @@
        (types ...)
        (circular-rest (list rest1? rest2? rest*? ...))
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; single checker: check all returned values via procedure
@@ -435,6 +458,7 @@
        (types ...)
        #f
        call-and-check-return-type/proc
+       return-proc
        ret?
        body ...))
     ;; with rest arguments – using the original form with (-> ret?) at the end
@@ -443,8 +467,9 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       (each-rest rest?)
+       (each-element rest?)
        call-and-check-return-type/proc
+       return-proc
        ret?
        body ...))
     ((_ (procname args ... . rest)
@@ -452,8 +477,9 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       rest?
+       (apply-rest rest?)
        call-and-check-return-type/proc
+       return-proc
        ret?
        body ...))
     ((_ (procname args ... . rest)
@@ -463,6 +489,7 @@
        (types ...)
        (circular-rest (list rest1? rest2? rest*? ...))
        call-and-check-return-type/proc
+       return-proc
        ret?
        body ...))
     ;; single return value syntax with -> ret
@@ -473,6 +500,7 @@
        (types ...)
        #f ;; no rest arguments
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; single -> checker: check all returned values via procedure
@@ -485,10 +513,14 @@
     ;; two or more return checkers: one per value (fixed number of
     ;; return values!)
     ((_ (procname args ...)
-        (types ... (-> ret1? ret2* ret*? ...))
+        (types ... (-> ret1? ret2? ret*? ...))
         body ...)
-     (define-typed (procname args ...)
-       ((-> ret1? ret2* ret*? ...) types ...)
+     (define-typed/helper procname (args ...)
+       (types ...)
+       #f
+       call-and-check-return-type/multiple
+       return-multiple
+       (list ret1? ret2? ret*? ...) ;; return-checkers
        body ...))
     ;; alternate single return value syntax with rest argument and -> ret
     ((_ (procname args ... . rest)
@@ -498,6 +530,7 @@
        (types ...)
        #f ;; no rest argument check
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; two or more return checkers: one per value (fixed number of
@@ -509,6 +542,7 @@
        (types ...)
        #f ;; TODO three more blocks for rest? support
        call-and-check-return-type/multiple
+       return-multiple
        (list ret1? ret2? ret*? ...) ;; return-checkers
        body ...))
     ;; with rest arguments – using the original form with (-> (list ret1? ret2? ret*? ...) ...) at the end
@@ -517,8 +551,9 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       (each-rest rest?)
+       (each-element rest?)
        call-and-check-return-type/multiple
+       return-multiple
        (list ret1? ret2? ret*? ...)
        body ...))
     ((_ (procname args ... . rest)
@@ -526,8 +561,9 @@
         body ...)
      (define-typed/helper procname (args ... . rest)
        (types ...)
-       rest?
+       (apply-rest rest?)
        call-and-check-return-type/multiple
+       return-multiple
        (list ret1? ret2? ret*? ...)
        body ...))
     ((_ (procname args ... . rest)
@@ -537,8 +573,50 @@
        (types ...)
        (circular-rest (list rest1? rest2? rest*? ...))
        call-and-check-return-type/multiple
+       return-multiple
        (list ret1? ret2? ret*? ...)
        body ...))    ;; single return checker: only check one value, further values are
+    ;; TODO
+    ((_ (procname args ... . rest)
+        (types ... (-> ret?))
+        body ...)
+     (define-typed/helper procname (args ... . rest)
+       (types ...)
+       #f ;; no rest argument check
+       call-and-check-return-type/proc
+       return-proc
+       ret?
+       body ...))
+    ;; TODO
+    ((_ (procname args ... . rest)
+        (types ... (-> ret1? ret2? ret*? ...))
+        body ...)
+     (define-typed/helper procname (args ... . rest)
+       (types ...)
+       #f ;; no rest argument check
+       call-and-check-return-type/multiple
+       return-multiple
+       (list ret1? ret2? ret*? ...) ;; return-checkers
+       body ...))
+    ;; empty define typed (only procname)
+    ((_ (procname) ()
+        body ...)
+     (define-typed/helper procname ()
+       ()
+       #f ;; no rest argument check
+       call-and-check-return-type
+       return-single
+       #f
+       body ...))
+    ((_ (procname . rest) ()
+        body ...)
+     (define-typed/helper procname (. rest)
+       ()
+       #f ;; no rest argument check
+       call-and-check-return-type
+       return-single
+       #f
+       body ...))
     ;; discarded except if ret? is #f: then do not check, keep all
     ;; values
     ;; Compat for return type delimited by ->: if there is one arg
@@ -547,6 +625,15 @@
         body ...)
      (define-typed/compat define-typed/helper (procname args ...)
        (ret? types ...)
+       body ...))
+    ((_ (procname args ... . rest) (types ...)
+        body ...)
+     (define-typed/helper procname (args ... . rest)
+       (types ...)
+       #f ;; no rest argument check
+       call-and-check-return-type
+       return-single
+       #f
        body ...))
     ))
     ;; TODO add blocks for rest support without ret? Do not support
@@ -585,11 +672,11 @@
 ;; helper with keyword support
 (define-syntax-rule (define-typed*/helper procname
                       (args ...) (types ...)
-                      rest? ret-proc ret-values
+                      rest? ret-proc ret-kind ret-values
                       body ...)
   (define-typed/base procname
     (args ...) (types ...)
-    rest? ret-proc ret-values
+    rest? ret-proc ret-kind ret-values
     define* lambda* check-types* ;; with keywords
     body ...))
 
@@ -617,6 +704,7 @@
      (define-typed*/helper procname (args ...) (types ...)
        #f
        call-and-check-return-type
+       return-single
        ret?
        body ...))
     ;; single checker: check all returned values via procedure
@@ -626,6 +714,7 @@
      (define-typed*/helper procname (args ...) (types ...)
        #f
        call-and-check-return-type/proc
+       return-proc
        ret?
        body ...))
     ;; two or more return checkers: one per value (fixed number of
@@ -637,6 +726,7 @@
        (types ...)
        #f
        call-and-check-return-type/multiple
+       return-multiple
        (list ret1? ret2* ret*? ...) ;; return-checkers
        body ...))
     ;; single return checker: only check one value, further values are
@@ -650,3 +740,76 @@
 
 (define-syntax-rule (lambda-typed* (args ...) body ...)
   (define-typed* (#f args ...) body ...))
+
+;; SRFI 283 compatibility
+
+(define (procedure-checks-of proc)
+  (define ret (procedure-property proc 'return-types))
+  (define args (procedure-property proc 'argument-types))
+  (define rest (procedure-property proc 'rest-types))
+  ;; add displayed types
+  (define ret-sexp (procedure-property proc 'return-types-display))
+  (define args-sexp (procedure-property proc 'argument-types-display))
+  (define rest-sexp (procedure-property proc 'rest-types-display))
+  (define (predicate->check pred . sexp)
+    (let ((check (λ(x)
+                   (unless (pred x)
+                     ;; TODO add more information
+                     (error "Type check ~a failed" pred)))))
+      (cond
+       ((procedure-property pred 'display)
+        => (λ (display)
+             (set-procedure-property! check 'name display)))
+       ((procedure-name pred)
+        => (λ (name)
+             (set-procedure-property! check 'name name))))
+      (set-procedure-property! check 'sexp
+                               (if (pair? sexp)
+                                   (car sexp)
+                                   (procedure-property check 'name)))
+      check))
+  (list
+   (cond
+    ((and (not rest) (null? args))
+     #f)
+    ((not rest)
+      (map predicate->check args args-sexp))
+    ((null? args) (predicate->check rest rest-sexp))
+    (else
+     (quasiquote (,@(map predicate->check args args-sexp) . ,(predicate->check rest rest-sexp)))))
+   (cond ((equal? (car ret-sexp) 'return-multiple)
+          (map predicate->check ret))
+         ((equal? (car ret-sexp) 'return-single)
+          (if ret (list (predicate->check ret)) ret))
+         ((equal? (car ret-sexp) 'return-proc)
+          (predicate->check ret))
+         (else #f))))
+
+(define-record-type <type>
+  (make-type check sexp)
+  type?
+  (check type->check)
+  (sexp type->sexp))
+
+
+(define (procedure-types-of proc)
+  (let* ((checks (procedure-checks-of proc))
+         (args (car checks))
+         (rets (car (cdr checks))))
+    (list
+     (let loop ((args args) (types '()))
+       (cond
+        ((null? args) (reverse types))
+        ((pair? args)
+         (loop (cdr args)
+               (cons (make-type
+                      (car args)
+                      (procedure-property (car args) 'sexp))
+                     types)))
+        (else ;; rest
+         (append (reverse types)
+                 (make-type
+                  args
+                  (procedure-property args 'sexp))))))
+     (map (λ (ret) (make-type ret (procedure-property ret 'sexp)))
+          rets))))

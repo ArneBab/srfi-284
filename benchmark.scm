@@ -6,7 +6,7 @@
 exec guile -L . "$0"
 ; !#
 
-(import (define-typed) (statprof) (srfi :26))
+(import (define-typed) (statprof) (only (srfi :26) cut))
 
 (define-inlinable (float? x)
   (and (real? x) (inexact? x)))
