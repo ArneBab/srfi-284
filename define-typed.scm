@@ -3,7 +3,7 @@
 ; SPDX-License-Identifier: MIT
 
 (define-module (define-typed)
-  #:export (define-typed lambda-typed define-typed* lambda-typed*)
+  #:export (define-typed lambda-typed define-typed* lambda-typed* procedure-types-of procedure-checks-of type->check type->sexp)
   #:use-module (srfi srfi-11)
   #:use-module (srfi srfi-9)
   #:re-export (let-values))
