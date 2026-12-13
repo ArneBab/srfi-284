@@ -3,7 +3,7 @@
 ; SPDX-License-Identifier: MIT
 
 (define-module (define-typed)
-  #:export (define-typed lambda-typed define-typed* lambda-typed*)
+  #:export (define-typed lambda-typed define-typed* lambda-typed* procedure-types-of procedure-checks-of type->check type->sexp)
   #:use-module (srfi srfi-11)
   #:use-module (srfi srfi-9)
   #:re-export (let-values))
@@ -768,22 +768,23 @@
                                    (car sexp)
                                    (procedure-property check 'name)))
       check))
-  (list
-   (cond
-    ((and (not rest) (null? args))
-     #f)
-    ((not rest)
+  (list ;; signatures wrapped in list to allow for multiple arities (i.e. case-lambda, not supported here)
+   (list
+    (cond
+     ((and (not rest) (null? args))
+      #f)
+     ((not rest)
       (map predicate->check args args-sexp))
-    ((null? args) (predicate->check rest rest-sexp))
-    (else
-     (quasiquote (,@(map predicate->check args args-sexp) . ,(predicate->check rest rest-sexp)))))
-   (cond ((equal? (car ret-sexp) 'return-multiple)
-          (map predicate->check ret))
-         ((equal? (car ret-sexp) 'return-single)
-          (if ret (list (predicate->check ret)) ret))
-         ((equal? (car ret-sexp) 'return-proc)
-          (predicate->check ret))
-         (else #f))))
+     ((null? args) (predicate->check rest rest-sexp))
+     (else
+      (quasiquote (,@(map predicate->check args args-sexp) . ,(predicate->check rest rest-sexp)))))
+    (cond ((equal? (car ret-sexp) 'return-multiple)
+           (map predicate->check ret))
+          ((equal? (car ret-sexp) 'return-single)
+           (if ret (list (predicate->check ret)) ret))
+          ((equal? (car ret-sexp) 'return-proc)
+           (predicate->check ret))
+          (else #f)))))
 
 (define-record-type <type>
   (make-type check sexp)
@@ -792,11 +793,10 @@
   (sexp type->sexp))
 
 
-(define (procedure-types-of proc)
-  (let* ((checks (procedure-checks-of proc))
-         (args (car checks))
-         (rets (car (cdr checks))))
-    (list
+(define (checks->types checks)
+  (let ((args (car checks))
+        (rets (car (cdr checks))))
+  (list
      (let loop ((args args) (types '()))
        (cond
         ((null? args) (reverse types))
@@ -813,3 +813,7 @@
                   (procedure-property args 'sexp))))))
      (map (λ (ret) (make-type ret (procedure-property ret 'sexp)))
           rets))))
+
+(define (procedure-types-of proc)
+  (let* ((checks (car (procedure-checks-of proc))))
+    (list (checks->types checks))))
