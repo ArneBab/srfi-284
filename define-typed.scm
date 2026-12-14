@@ -752,39 +752,40 @@
   (define args-sexp (procedure-property proc 'argument-types-display))
   (define rest-sexp (procedure-property proc 'rest-types-display))
   (define (predicate->check pred . sexp)
-    (let ((check (λ(x)
-                   (unless (pred x)
-                     ;; TODO add more information
-                     (error "Type check ~a failed" pred)))))
+    (if (keyword? pred) pred
+        (let ((check (λ(x)
+                       (unless (pred x)
+                         ;; TODO add more information
+                         (error "Type check ~a failed" pred)))))
+          (cond
+           ((procedure-property pred 'display)
+            => (λ (display)
+                 (set-procedure-property! check 'name display)))
+           ((procedure-name pred)
+            => (λ (name)
+                 (set-procedure-property! check 'name name))))
+          (set-procedure-property! check 'sexp
+                                   (if (pair? sexp)
+                                       (car sexp)
+                                       (procedure-property check 'name)))
+          check)))
+    (list ;; signatures wrapped in list to allow for multiple arities (i.e. case-lambda, not supported here)
+     (list
       (cond
-       ((procedure-property pred 'display)
-        => (λ (display)
-             (set-procedure-property! check 'name display)))
-       ((procedure-name pred)
-        => (λ (name)
-             (set-procedure-property! check 'name name))))
-      (set-procedure-property! check 'sexp
-                               (if (pair? sexp)
-                                   (car sexp)
-                                   (procedure-property check 'name)))
-      check))
-  (list ;; signatures wrapped in list to allow for multiple arities (i.e. case-lambda, not supported here)
-   (list
-    (cond
-     ((and (not rest) (null? args))
-      #f)
-     ((not rest)
-      (map predicate->check args args-sexp))
-     ((null? args) (predicate->check rest rest-sexp))
-     (else
-      (quasiquote (,@(map predicate->check args args-sexp) . ,(predicate->check rest rest-sexp)))))
-    (cond ((equal? (car ret-sexp) 'return-multiple)
-           (map predicate->check ret))
-          ((equal? (car ret-sexp) 'return-single)
-           (if ret (list (predicate->check ret)) ret))
-          ((equal? (car ret-sexp) 'return-proc)
-           (predicate->check ret))
-          (else #f)))))
+       ((and (not rest) (null? args))
+        #f)
+       ((not rest)
+        (map predicate->check args args-sexp))
+       ((null? args) (predicate->check rest rest-sexp))
+       (else
+        (quasiquote (,@(map predicate->check args args-sexp) . ,(predicate->check rest rest-sexp)))))
+      (cond ((equal? (car ret-sexp) 'return-multiple)
+             (map predicate->check ret))
+            ((equal? (car ret-sexp) 'return-single)
+             (if ret (list (predicate->check ret)) ret))
+            ((equal? (car ret-sexp) 'return-proc)
+             (predicate->check ret))
+            (else #f)))))
 
 (define-record-type <type>
   (make-type check sexp)
@@ -802,9 +803,10 @@
         ((null? args) (reverse types))
         ((pair? args)
          (loop (cdr args)
-               (cons (make-type
-                      (car args)
-                      (procedure-property (car args) 'sexp))
+               (cons (if (keyword? (car args)) (car args)
+                         (make-type
+                          (car args)
+                          (procedure-property (car args) 'sexp)))
                      types)))
         (else ;; rest
          (append (reverse types)
