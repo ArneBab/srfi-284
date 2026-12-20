@@ -3,7 +3,7 @@
 ; SPDX-License-Identifier: MIT
 
 (define-module (define-typed)
-  #:export (define-typed lambda-typed define-typed* lambda-typed* procedure-types-of procedure-checks-of type->check type->sexp)
+  #:export (define-typed lambda-typed define-typed* lambda-typed* procedure-types-of procedure-checks-of type->check type->sexp check->sexp)
   #:use-module (srfi srfi-11)
   #:use-module (srfi srfi-9)
   #:re-export (let-values))
@@ -778,6 +778,16 @@
         (loop (cdr args*) (cons (car args*) checks)))
        (else (append (reverse! checks) args*))))
     ret)))
+
+;; check->sexp is required by SRFI-283, but not always possible, see
+;; type->sexp for a procedure that always returns a sexp
+(define (check->sexp pred)
+  (cond
+   ((keyword? pred) pred)
+   ((not (procedure? pred)) #f)
+   ((procedure-property pred 'display) => identity)
+   ((procedure-name pred) => identity)
+   (else #f)))
 
 (define-record-type <type>
   (make-type check sexp)
