@@ -743,49 +743,41 @@
 
 ;; SRFI 283 compatibility
 
-(define (procedure-checks-of proc)
+(define (procedure-checks-of* proc)
   (define ret (procedure-property proc 'return-types))
   (define args (procedure-property proc 'argument-types))
   (define rest (procedure-property proc 'rest-types))
   ;; add displayed types
   (define ret-sexp (procedure-property proc 'return-types-display))
-  (define args-sexp (procedure-property proc 'argument-types-display))
-  (define rest-sexp (procedure-property proc 'rest-types-display))
-  (define (predicate->check pred . sexp)
-    (if (keyword? pred) pred
-        (let ((check (λ(x)
-                       (unless (pred x)
-                         ;; TODO add more information
-                         (error "Type check ~a failed" pred)))))
-          (cond
-           ((procedure-property pred 'display)
-            => (λ (display)
-                 (set-procedure-property! check 'name display)))
-           ((procedure-name pred)
-            => (λ (name)
-                 (set-procedure-property! check 'name name))))
-          (set-procedure-property! check 'sexp
-                                   (if (pair? sexp)
-                                       (car sexp)
-                                       (procedure-property check 'name)))
-          check)))
-    (list ;; signatures wrapped in list to allow for multiple arities (i.e. case-lambda, not supported here)
-     (list
+  (list ;; signatures wrapped in list to allow for multiple arities (i.e. case-lambda, not supported here)
+   (list
+    (cond
+     ((and (not rest) (null? args))
+      #f)
+     ((not rest) args)
+     ((null? args) rest)
+     (else `(,@args . ,rest)))
+    (cond ((equal? (car ret-sexp) 'return-multiple) ret)
+          ((equal? (car ret-sexp) 'return-single) (if ret (list ret) ret))
+          ((equal? (car ret-sexp) 'return-proc) ret)
+          (else #f)))))
+
+(define (procedure-checks-of proc)
+  (define checks* (procedure-checks-of* proc))
+  (define args* (car (car checks*)))
+  (define ret (car (cdr (car checks*))))
+  (list
+   (list
+    (let loop ((args* args*)
+               (checks '()))
       (cond
-       ((and (not rest) (null? args))
-        #f)
-       ((not rest)
-        (map predicate->check args args-sexp))
-       ((null? args) (predicate->check rest rest-sexp))
-       (else
-        (quasiquote (,@(map predicate->check args args-sexp) . ,(predicate->check rest rest-sexp)))))
-      (cond ((equal? (car ret-sexp) 'return-multiple)
-             (map predicate->check ret))
-            ((equal? (car ret-sexp) 'return-single)
-             (if ret (list (predicate->check ret)) ret))
-            ((equal? (car ret-sexp) 'return-proc)
-             (predicate->check ret))
-            (else #f)))))
+       ((null? args*) (reverse! checks))
+       ((and (pair? args*) (keyword? (car args*)))
+        (append (reverse! checks) #f))
+       ((pair? args*)
+        (loop (cdr args*) (cons (car args*) checks)))
+       (else (append (reverse! checks) args*))))
+    ret)))
 
 (define-record-type <type>
   (make-type check sexp)
@@ -793,29 +785,80 @@
   (check type->check)
   (sexp type->sexp))
 
-
-(define (checks->types checks)
+(define (checks->types checks arg-sexps rest-sexp ret-sexp)
+  (define (predicate->sexp pred sexp)
+    (if (keyword? pred) pred
+        (cond
+         (sexp => car)
+         ((procedure-property pred 'display) => identity)
+         ((procedure-name pred) => identity))))
   (let ((args (car checks))
         (rets (car (cdr checks))))
   (list
-     (let loop ((args args) (types '()))
+     (let loop ((args args) (sexps arg-sexps) (types '()))
        (cond
         ((null? args) (reverse types))
         ((pair? args)
          (loop (cdr args)
-               (cons (if (keyword? (car args)) (car args)
-                         (make-type
-                          (car args)
-                          (procedure-property (car args) 'sexp)))
+               (and=> sexps cdr)
+               (cons (make-type
+                      (car args)
+                      (predicate->sexp (car args) sexps))
                      types)))
         (else ;; rest
          (append (reverse types)
                  (make-type
                   args
-                  (procedure-property args 'sexp))))))
-     (map (λ (ret) (make-type ret (procedure-property ret 'sexp)))
+                  rest-sexp)))))
+     (map (λ (ret) (make-type ret ret-sexp))
           rets))))
 
+
+(define (get-sexps checks arg-sexps rest-sexp ret-sexp)
+  (define (predicate->sexp pred sexp)
+    (if (keyword? pred) pred
+        (or sexp
+            (procedure-property pred 'display)
+            (procedure-name pred))))
+  (let ((args (car checks))
+        (rets (car (cdr checks))))
+  (list
+     (let loop ((args args) (arg-sexps arg-sexps) (sexps '()))
+       (cond
+        ((null? args) (reverse sexps))
+        ((pair? args)
+         (loop (cdr args)
+               (and=> arg-sexps cdr)
+               (cons (predicate->sexp (car args) (and=> arg-sexps car))
+                     sexps)))
+        (else ;; rest
+         (append (reverse sexps)
+                  rest-sexp))))
+     ret-sexp)))
+
+(define (map-over-pairs proc . pairs)
+  (if (null? pairs) '()
+      (let loop ((pairs pairs) (res '()))
+        (cond
+         ((null? (car pairs)) (reverse res)) ;; no rest
+         ((pair? (car pairs))
+          (loop (map cdr pairs)
+                (cons (apply proc (map car pairs)) res)))
+         (else ;; last cell, no list => rest
+          (append (reverse res)
+                  (apply proc pairs)))))))
+
 (define (procedure-types-of proc)
-  (let* ((checks (car (procedure-checks-of proc))))
-    (list (checks->types checks))))
+  (define arg-sexps (procedure-property proc 'argument-types-display))
+  (define rest-sexp (procedure-property proc 'rest-types-display))
+  (define ret-sexp (procedure-property proc 'return-types-display))
+  (define checks (procedure-checks-of* proc))
+  (define sexps (get-sexps (car checks) arg-sexps rest-sexp ret-sexp))
+  (list
+   (list (map-over-pairs make-type (car (car checks)) (car sexps))
+         (cond ((equal? (car ret-sexp) 'return-proc)
+                (make-type (car (cdr (car checks))) (car (cdr sexps))))
+               ((equal? (car ret-sexp) 'return-single)
+                (make-type (car (car (cdr (car checks)))) (car (cdr (car (cdr sexps))))))
+               ((equal? (car ret-sexp) 'return-multiple)
+                (map-over-pairs make-type (car (cdr (car checks))) (car (cdr (car (cdr sexps))))))))))
