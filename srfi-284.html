@@ -152,7 +152,10 @@ SPDX-License-Identifier: MIT
 (foo 5) ;; => "return value"
 (procedure-documentation foo) ;; => "docstring"
 (procedure-properties foo)
-;; => ((rest-types . #f)
+;; => ((rest-types-display . rest?)
+;;     (argument-types-display integer?)
+;;     (return-types-display return-single string?)
+;;     (rest-types . #f)
 ;;     (argument-types #&lt;procedure integer? (_)>)
 ;;     (return-types . #&lt;procedure string? (_)>)
 ;;     (name . foo)
@@ -186,11 +189,18 @@ SPDX-License-Identifier: MIT
 ;; => #f
 ;; available type properties
 (procedure-properties foo)
-;; => ((rest-types . #&lt;procedure each-rest (args)&gt;)
-;;     (argument-types #&lt;procedure integer? (_)&gt; #&lt;procedure integer? (_)&gt;)
-;;     (return-types . #&lt;procedure list? (_)&gt;)
+;; => ((rest-types-display each-element integer?)
+;;     (argument-types-display integer? integer?)
+;;     (return-types-display return-single list?)
+;;     (rest-types . #&lt;procedure each-element (args)>)
+;;     (argument-types #&lt;procedure integer? (_)> #&lt;procedure integer? (_)>)
+;;     (return-types . #&lt;procedure list? (_)>)
 ;;     (name . foo))
     </code></pre>
+
+<p>You can use the <code>*-display</code> properties to present information about the types, for example in documentation, in an editor, or in error-messages.</p>
+
+<p>SRFI-284 also supports <code>procedure-checks-of</code>, <code>procedure-types-of</code>, <code>check->sexp</code> and <code>type->sexp</code> from <a href="https://srfi.schemers.org/srfi-283/srfi-283.html">SRFI 283</a>, but not <code>type-of</code>, because checks on values are explicitly excluded from SRFI-284: it purely enables using procedures as checked API boundary that can enable implementations to emit more efficient code.</p>
 
     <h3 id="specification-define-typed-grammar">Specification: <code>define-typed</code> grammar</h3>
 
