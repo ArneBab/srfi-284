@@ -154,12 +154,12 @@ SPDX-License-Identifier: MIT
 (foo 5) ;; => "return value"
 (procedure-documentation foo) ;; => "docstring"
 (procedure-properties foo)
-;; => ((rest-types-display . rest?)
+;; => ((argument-types #&lt;procedure integer? (_)>)
+;;     (return-types . #&lt;procedure string? (_)>)
+;;     (rest-types . #f)
 ;;     (argument-types-display integer?)
 ;;     (return-types-display return-single string?)
-;;     (rest-types . #f)
-;;     (argument-types #&lt;procedure integer? (_)>)
-;;     (return-types . #&lt;procedure string? (_)>)
+;;     (rest-types-display)
 ;;     (name . foo)
 ;;     (documentation . "docstring")
 ;;     (prop val))
@@ -191,12 +191,12 @@ SPDX-License-Identifier: MIT
 ;; => #f
 ;; available type properties
 (procedure-properties foo)
-;; => ((rest-types-display each-element integer?)
-;;     (argument-types-display integer? integer?)
-;;     (return-types-display return-single list?)
-;;     (rest-types . #&lt;procedure each-element (args)>)
-;;     (argument-types #&lt;procedure integer? (_)> #&lt;procedure integer? (_)>)
+;; => ((argument-types #&lt;procedure integer? (_)> #&lt;procedure integer? (_)>)
 ;;     (return-types . #&lt;procedure list? (_)>)
+;;     (rest-types . #&lt;procedure each-element (args)>)
+;;     (argument-types-display integer? integer?)
+;;     (rest-types-display each-element integer?)
+;;     (return-types-display return-single list?)
 ;;     (name . foo))
     </code></pre>
 
