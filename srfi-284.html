@@ -219,16 +219,16 @@ SPDX-License-Identifier: MIT
         | (&lt;argtypes> &lt;resttypes> &lt;rettypes>)
 &lt;argtypes> = &lt;argtype> ...
 &lt;resttypes> = :: &lt;resttype> ; 1: simple return check
-        | (:: &lt;listtype>)      ; 2: all rest values,
-                                  ;    checked with a single
-                                  ;    procedure that receives the
-                                  ;    rest values as list
+        | (:: &lt;listtype>)   ; 2: all rest values,
+                            ;    checked with a single
+                            ;    procedure that receives the
+                            ;    rest values as list
         | (:: &lt;resttype> &lt;resttype> &lt;resttype> ...) ; 3: circular rest types
 &lt;rettypes> = -> &lt;rettype> ; 1: simple return check
-        | (-> &lt;listtype>)    ; 2: multiple returns,
-                                ;    checked with a single
-                                ;    procedure that receives the
-                                ;    return values as list
+        | (-> &lt;listtype>) ; 2: multiple returns,
+                          ;    checked with a single
+                          ;    procedure that receives the
+                          ;    return values as list
         | (-> &lt;rettype> &lt;rettype> &lt;rettype> ...) ; 3: multiple return values
 &lt;artype> = &lt;type>
 &lt;resttype> = &lt;type>
