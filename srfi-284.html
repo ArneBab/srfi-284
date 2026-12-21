@@ -200,7 +200,7 @@ SPDX-License-Identifier: MIT
 ;;     (name . foo))
     </code></pre>
 
-<p>You can use the <code>*-display</code> properties to present information about the types, for example in documentation, in an editor, or in error-messages.</p>
+<p>You can use the <code>*-display</code> properties to present information about the types, for example in documentation, in an editor, or in error-messages. The <code>cdr</code> of these properties, if not <code>null?</code>, is the information to display.</p>
 
 <p>SRFI-284 also supports <code>procedure-checks-of</code>, <code>procedure-types-of</code>, <code>check->sexp</code> and <code>type->sexp</code> from <a href="https://srfi.schemers.org/srfi-283/srfi-283.html">SRFI 283</a>, but not <code>type-of</code>, because checks on values are explicitly excluded from SRFI-284: it purely enables using procedures as checked API boundary that can enable implementations to emit more efficient code.</p>
 
