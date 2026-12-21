@@ -126,12 +126,13 @@ SPDX-License-Identifier: MIT
   (values (number->string a) a))
 
 ;; type the argument and use a single predicate for all return values
-(define (all-integer? val) (not (member #f (map integer? val))))
+(import (only (srfi :1) every))
+(define (all-integer? val) (every integer? val))
 (define-typed (foo a) (integer? (-> all-integer?))
   (values a a))
 
-;; type the list contents
-(define-typed (foo a . b) (-> (λ(x)(not (member #f (map string? x)))))
+;; type the list contents with a lambda
+(define-typed (foo a . b) (-> (λ(x)(every string? x)))
   (map number->string b))
 
 ;; use srfi :26 cut to cleanly represent number range checks
