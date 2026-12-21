@@ -79,7 +79,7 @@ SPDX-License-Identifier: MIT
 
     <pre><code>(define-typed (foo a) (number? -> string?)
   (number->string a))</code></pre>
-    <p>This second form holds predicate procedures (e.g. <code>number?</code>. The initial predicates are the checks for the arguments, after the <code>-></code> follows the check for the return value. Rest arguments can by typed by marking their start with <code>::</code></p>
+    <p>This second form holds predicate procedures (e.g. <code>number?</code>). The initial predicates are the checks for the arguments, after the <code>-></code> follows the check for the return value. Rest arguments can by typed by marking their start with <code>::</code></p>
 
     <pre><code>(define-typed (foo a . rest) (number? :: number? -> string?)
   (string-join (cons (number->string a) (map number->string rest))))</code></pre>
