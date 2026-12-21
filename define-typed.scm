@@ -564,7 +564,7 @@
         body ...)
      (define-typed/helper procname (args ...)
        (types ...)
-       #f ;; TODO three more blocks for rest? support
+       #f
        call-and-check-return-type/multiple
        return-multiple
        (list ret1? ret2? ret*? ...) ;; return-checkers
@@ -600,7 +600,6 @@
        return-multiple
        (list ret1? ret2? ret*? ...)
        body ...))    ;; single return checker: only check one value, further values are
-    ;; TODO
     ((_ (procname args ... . rest)
         (types ... (-> ret?))
         body ...)
@@ -611,7 +610,6 @@
        return-proc
        ret?
        body ...))
-    ;; TODO
     ((_ (procname args ... . rest)
         (types ... (-> ret1? ret2? ret*? ...))
         body ...)
@@ -660,9 +658,8 @@
        #f
        body ...))
     ))
-    ;; TODO add blocks for rest support without ret? Do not support
-    ;; ret? types ... :: rest? for now, that’s already provided by
-    ;; :: rest? ⇒ (types ... :: rest?) need not check for
+    ;; Do not support ret? types ... :: rest? for now, that’s already
+    ;; provided by :: rest? ⇒ (types ... :: rest?) need not check for
     ;; a return type as long as rest? does not support ret? t ...
 
 (define-syntax lambda-typed
