@@ -259,6 +259,8 @@ SPDX-License-Identifier: MIT
 
     <p>The forms <code>lambda-typed</code> and <code>lambda-typed*</code> relate to <code>define-typed</code> and <code>define-typed*</code> just like <code>lambda</code> and <code>lambda*</code> relate to <code>define</code> and <code>define*</code>. They will most likely have no name property.</p>
 
+    <p>Caveat: the implementation of the lambda-forms does not have rest argument support, yet.</p>
+
 <h2 id="implementation">Implementation</h2>
 
 <p>The sample implementation in <a href="define-typed.scm">define-typed.scm</a> is far more complex than required because it grew out of the structural type support, but it implements all features described here for Guile Scheme, and its performance matches that of hand-typed code. For the simple arithmetic procedure in the benchmark, the typed version reaches 3x the performance of the untyped procedure. To check support and performance, use the test file <a href="benchmark.scm">benchmark.scm</a>. To test definitions with all permutations of argument types, rest types, and return types, use the test file <a href="test.scm">test.scm</a>.
